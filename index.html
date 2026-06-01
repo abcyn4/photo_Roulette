@@ -1,0 +1,1083 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+
+  <!-- iPadでホーム画面に追加して、疑似アプリのように開くための設定 -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="写真ルーレット">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#111827">
+
+  <title>写真ルーレット</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html,
+    body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #020617;
+      color: #fff;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", "Yu Gothic UI", sans-serif;
+    }
+
+    body {
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+      display: grid;
+      place-items: center;
+    }
+
+    button,
+    label {
+      font: inherit;
+    }
+
+    .app-shell {
+      width: 100vw;
+      height: 100vh;
+      display: grid;
+      place-items: center;
+      background:
+        radial-gradient(circle at top, rgba(59, 130, 246, .22), transparent 36%),
+        linear-gradient(145deg, #020617, #111827);
+      overflow: hidden;
+    }
+
+    /* アプリ全体を4:3の横画面比率に固定 */
+    .app {
+      width: min(100vw, calc(100vh * 4 / 3));
+      height: min(100vh, calc(100vw * 3 / 4));
+      aspect-ratio: 4 / 3;
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      gap: clamp(10px, 1.6vmin, 18px);
+      padding: clamp(14px, 2.4vmin, 26px);
+      background: rgba(15, 23, 42, .94);
+      box-shadow: 0 30px 90px rgba(0,0,0,.46);
+      overflow: hidden;
+      position: relative;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 0;
+    }
+
+    .title-block {
+      min-width: 0;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(20px, 3.2vmin, 34px);
+      line-height: 1.1;
+      letter-spacing: .03em;
+    }
+
+    .subtitle {
+      margin-top: 5px;
+      color: #cbd5e1;
+      font-size: clamp(12px, 1.65vmin, 17px);
+    }
+
+    .toolbar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .file-label,
+    .small-button {
+      appearance: none;
+      border: 0;
+      border-radius: 999px;
+      padding: clamp(8px, 1.3vmin, 12px) clamp(12px, 1.9vmin, 18px);
+      background: rgba(255, 255, 255, .12);
+      color: #fff;
+      cursor: pointer;
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.16);
+      transition: transform .12s ease, background .12s ease;
+      white-space: nowrap;
+      font-size: clamp(12px, 1.6vmin, 16px);
+    }
+
+    .file-label:active,
+    .small-button:active,
+    .roll-button:active,
+    .fullscreen-stop:active,
+    .delete-menu-button:active {
+      transform: scale(.97);
+    }
+
+    .file-label {
+      background: #2563eb;
+      box-shadow: none;
+      font-weight: 700;
+    }
+
+    input[type="file"] {
+      display: none;
+    }
+
+    .picker-area {
+      min-height: 0;
+      display: grid;
+      grid-template-rows: auto 1fr;
+      gap: clamp(10px, 1.8vmin, 18px);
+      border-radius: clamp(18px, 3.4vmin, 34px);
+      background:
+        radial-gradient(circle at top, rgba(96, 165, 250, .12), transparent 34%),
+        linear-gradient(145deg, rgba(255,255,255,.08), rgba(255,255,255,.035));
+      box-shadow: 0 26px 80px rgba(0,0,0,.35), inset 0 0 0 1px rgba(255,255,255,.10);
+      overflow: hidden;
+      padding: clamp(14px, 2.3vmin, 24px);
+    }
+
+    .guide {
+      color: #dbeafe;
+      text-align: center;
+      line-height: 1.5;
+    }
+
+    .guide .big {
+      font-size: clamp(22px, 3.5vmin, 38px);
+      font-weight: 900;
+      margin-bottom: 5px;
+    }
+
+    .guide .small {
+      font-size: clamp(13px, 1.75vmin, 17px);
+      color: #cbd5e1;
+    }
+
+    .thumbs {
+      min-height: 0;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(clamp(76px, 12vmin, 116px), 1fr));
+      gap: clamp(8px, 1.5vmin, 14px);
+      overflow-y: auto;
+      padding: 2px;
+      scrollbar-width: none;
+      align-content: start;
+    }
+
+    .thumbs::-webkit-scrollbar {
+      display: none;
+    }
+
+    .thumb {
+      aspect-ratio: 1 / 1;
+      width: 100%;
+      border: 0;
+      border-radius: clamp(12px, 2vmin, 18px);
+      overflow: hidden;
+      background: rgba(255,255,255,.1);
+      cursor: pointer;
+      color: #cbd5e1;
+      font-size: 12px;
+      line-height: 1.25;
+      padding: 0;
+      position: relative;
+      opacity: 1;
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.08);
+      touch-action: manipulation;
+    }
+
+    /* 当たり設定がばれないよう、タップ後も見た目は一切変えない */
+    .thumb:active {
+      transform: none;
+      opacity: 1;
+    }
+
+    .thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      pointer-events: none;
+      display: block;
+    }
+
+    .thumb-fallback {
+      width: 100%;
+      height: 100%;
+      display: grid;
+      place-items: center;
+      padding: 6px;
+      text-align: center;
+    }
+
+    .empty-list {
+      height: 100%;
+      display: grid;
+      place-items: center;
+      text-align: center;
+      color: #cbd5e1;
+      font-size: clamp(16px, 2.4vmin, 24px);
+      line-height: 1.7;
+    }
+
+    .bottom {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 14px;
+      align-items: center;
+      min-height: 0;
+    }
+
+    .status-text {
+      color: #cbd5e1;
+      font-size: clamp(12px, 1.7vmin, 17px);
+      line-height: 1.5;
+      min-width: 0;
+    }
+
+    .roll-button {
+      appearance: none;
+      border: 0;
+      min-width: clamp(160px, 23vmin, 260px);
+      min-height: clamp(62px, 9.2vmin, 82px);
+      border-radius: 999px;
+      padding: 14px 28px;
+      background: linear-gradient(135deg, #22c55e, #16a34a);
+      color: #fff;
+      font-size: clamp(20px, 3.2vmin, 36px);
+      font-weight: 900;
+      letter-spacing: .06em;
+      box-shadow: 0 18px 40px rgba(34,197,94,.28);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .roll-button:disabled {
+      opacity: .45;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    /* ロール中・抽選中・結果表示の全画面 */
+    .fullscreen-view {
+      position: absolute;
+      inset: 0;
+      z-index: 20;
+      display: grid;
+      place-items: center;
+      background: #000;
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(.985);
+      transition: opacity .18s ease, transform .18s ease;
+    }
+
+    .fullscreen-view.show {
+      opacity: 1;
+      pointer-events: auto;
+      transform: scale(1);
+    }
+
+    .fullscreen-stage {
+      width: 100%;
+      height: 100%;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at center, rgba(37, 99, 235, .16), transparent 45%),
+        #000;
+    }
+
+    .fullscreen-stage.rolling {
+      animation: softRollPulse .72s linear infinite;
+    }
+
+    .fullscreen-stage.lottery {
+      animation: fastLotteryPulse .34s linear infinite;
+    }
+
+    .fullscreen-stage.deciding {
+      animation: fullscreenDecision .78s ease-out 1;
+    }
+
+    @keyframes softRollPulse {
+      0% { filter: brightness(1); }
+      50% { filter: brightness(1.08); }
+      100% { filter: brightness(1); }
+    }
+
+    @keyframes fastLotteryPulse {
+      0% { filter: brightness(1); }
+      50% { filter: brightness(1.25); }
+      100% { filter: brightness(1); }
+    }
+
+    @keyframes fullscreenDecision {
+      0% { filter: brightness(2.2); }
+      40% { filter: brightness(1.25); }
+      100% { filter: brightness(1); }
+    }
+
+    .fullscreen-photo {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      background: #000;
+    }
+
+    .fullscreen-stop {
+      position: absolute;
+      z-index: 25;
+      appearance: none;
+      border: 0;
+      border-radius: 999px;
+      cursor: pointer;
+      color: #fff;
+      font-weight: 900;
+      letter-spacing: .06em;
+      right: clamp(18px, 3vmin, 34px);
+      bottom: clamp(18px, 3vmin, 34px);
+      min-width: clamp(150px, 20vmin, 230px);
+      min-height: clamp(62px, 8vmin, 82px);
+      padding: 14px 28px;
+      background: linear-gradient(135deg, #ef4444, #dc2626);
+      font-size: clamp(22px, 3.2vmin, 36px);
+      box-shadow: 0 18px 40px rgba(239,68,68,.34);
+    }
+
+    /* 結果画面から戻るための隠しボタン。左上に透明で配置 */
+    .again-button {
+      position: absolute;
+      z-index: 26;
+      left: 0;
+      top: 0;
+      width: clamp(84px, 14vmin, 150px);
+      height: clamp(64px, 11vmin, 120px);
+      appearance: none;
+      border: 0;
+      border-radius: 0 0 24px 0;
+      background: transparent;
+      color: transparent;
+      opacity: 0;
+      cursor: pointer;
+    }
+
+    .fullscreen-stop[hidden],
+    .again-button[hidden] {
+      display: none;
+    }
+
+    .delete-popover {
+      position: fixed;
+      z-index: 70;
+      display: none;
+      min-width: 150px;
+      padding: 8px;
+      border-radius: 18px;
+      background: rgba(15, 23, 42, .96);
+      box-shadow: 0 18px 50px rgba(0,0,0,.45), inset 0 0 0 1px rgba(255,255,255,.12);
+    }
+
+    .delete-popover.show {
+      display: block;
+    }
+
+    .delete-menu-button {
+      width: 100%;
+      appearance: none;
+      border: 0;
+      border-radius: 14px;
+      padding: 12px 14px;
+      background: rgba(239, 68, 68, .92);
+      color: #fff;
+      font-weight: 800;
+      font-size: 16px;
+      cursor: pointer;
+    }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(22px + env(safe-area-inset-bottom));
+      transform: translateX(-50%) translateY(120px);
+      background: rgba(15, 23, 42, .92);
+      color: #fff;
+      padding: 12px 18px;
+      border-radius: 999px;
+      box-shadow: 0 12px 34px rgba(0,0,0,.35);
+      transition: transform .24s ease;
+      pointer-events: none;
+      white-space: nowrap;
+      z-index: 80;
+    }
+
+    .toast.show {
+      transform: translateX(-50%) translateY(0);
+    }
+
+    @media (max-aspect-ratio: 4 / 3) {
+      .app {
+        width: 100vw;
+        height: calc(100vw * 3 / 4);
+      }
+    }
+
+    @media (min-aspect-ratio: 4 / 3) {
+      .app {
+        width: calc(100vh * 4 / 3);
+        height: 100vh;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <main class="app">
+      <header class="topbar">
+        <div class="title-block">
+          <h1>写真ルーレット</h1>
+          <div class="subtitle" id="countText">写真を選択してください</div>
+        </div>
+
+        <div class="toolbar">
+          <label class="file-label" for="photoInput">写真を選択</label>
+          <input id="photoInput" type="file" accept="image/*,.jpg,.jpeg,.png,.gif,.webp,.heic,.heif" multiple>
+          <button class="small-button" id="shuffleButton" type="button">並び替え</button>
+        </div>
+      </header>
+
+      <section class="picker-area" aria-label="写真選択エリア">
+        <div class="guide">
+          <div class="big">写真を選んでロール開始</div>
+          <div class="small">写真はこの端末内に保存されます。写真の削除は1.5秒長押しです。</div>
+        </div>
+        <div class="thumbs" id="thumbs" aria-label="選択した写真一覧"></div>
+      </section>
+
+      <footer class="bottom">
+        <div class="status-text" id="statusText">写真を追加してください。</div>
+        <button class="roll-button" id="rollButton" type="button" disabled>ロール開始</button>
+      </footer>
+
+      <section class="fullscreen-view" id="fullscreenView" aria-live="polite">
+        <div class="fullscreen-stage" id="fullscreenStage">
+          <img class="fullscreen-photo" id="fullscreenPhoto" alt="">
+        </div>
+        <button class="fullscreen-stop" id="fullscreenStopButton" type="button">ストップ</button>
+        <button class="again-button" id="againButton" type="button" hidden aria-label="最初の画面に戻る"></button>
+      </section>
+    </main>
+  </div>
+
+  <div class="delete-popover" id="deletePopover">
+    <button class="delete-menu-button" id="deletePhotoButton" type="button">削除する</button>
+  </div>
+
+  <div class="toast" id="toast">保存しました</div>
+
+  <script>
+    (() => {
+      const manifest = {
+        name: "写真ルーレット",
+        short_name: "写真ルーレット",
+        start_url: ".",
+        display: "standalone",
+        background_color: "#111827",
+        theme_color: "#111827",
+        orientation: "landscape",
+        icons: [
+          {
+            src: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='512' height='512' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='104' fill='%23111827'/%3E%3Ccircle cx='256' cy='256' r='150' fill='%232563eb'/%3E%3Cpath d='M174 310l55-74 42 52 33-39 48 61H174z' fill='white'/%3E%3Ccircle cx='202' cy='207' r='24' fill='white'/%3E%3C/svg%3E",
+            sizes: "512x512",
+            type: "image/svg+xml",
+            purpose: "any maskable"
+          }
+        ]
+      };
+      const blob = new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("link");
+      link.rel = "manifest";
+      link.href = url;
+      document.head.appendChild(link);
+    })();
+
+    const DB_NAME = "photo-roulette-db-v2";
+    const DB_VERSION = 1;
+    const STORE_NAME = "photos";
+    const LOTTERY_DURATION_MS = 2500;
+    const LONG_PRESS_MS = 1500;
+    const ROLL_INTERVAL_MS = 165;
+    const RESET_PHOTOS_ON_LAUNCH = false;
+
+    const photoInput = document.getElementById("photoInput");
+    const rollButton = document.getElementById("rollButton");
+    const shuffleButton = document.getElementById("shuffleButton");
+    const thumbs = document.getElementById("thumbs");
+    const countText = document.getElementById("countText");
+    const statusText = document.getElementById("statusText");
+    const toast = document.getElementById("toast");
+    const fullscreenView = document.getElementById("fullscreenView");
+    const fullscreenStage = document.getElementById("fullscreenStage");
+    const fullscreenPhoto = document.getElementById("fullscreenPhoto");
+    const fullscreenStopButton = document.getElementById("fullscreenStopButton");
+    const againButton = document.getElementById("againButton");
+    const deletePopover = document.getElementById("deletePopover");
+    const deletePhotoButton = document.getElementById("deletePhotoButton");
+
+    let db;
+    let photos = [];
+    let currentIndex = 0;
+    let forcedIndex = null;
+    let rollTimer = null;
+    let lotteryTimeouts = [];
+    let mode = "idle"; // idle / rolling / lottery / result
+    let audioContext = null;
+    let lotterySoundTimer = null;
+    let lotterySoundStep = 0;
+    let longPressTimer = null;
+    let longPressTriggered = false;
+    let deleteTargetIndex = null;
+
+    function openDB() {
+      return new Promise((resolve, reject) => {
+        const request = indexedDB.open(DB_NAME, DB_VERSION);
+        request.onupgradeneeded = () => {
+          const database = request.result;
+          if (!database.objectStoreNames.contains(STORE_NAME)) {
+            database.createObjectStore(STORE_NAME, { keyPath: "id", autoIncrement: true });
+          }
+        };
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+    }
+
+    function transaction(mode = "readonly") {
+      return db.transaction(STORE_NAME, mode).objectStore(STORE_NAME);
+    }
+
+    function getAllPhotos() {
+      return new Promise((resolve, reject) => {
+        const request = transaction().getAll();
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+    }
+
+    function addPhoto(record) {
+      return new Promise((resolve, reject) => {
+        const request = transaction("readwrite").add(record);
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+    }
+
+    function deletePhotoById(id) {
+      return new Promise((resolve, reject) => {
+        const request = transaction("readwrite").delete(id);
+        request.onsuccess = () => resolve();
+        request.onerror = () => reject(request.error);
+      });
+    }
+
+    function clearPhotos() {
+      return new Promise((resolve, reject) => {
+        const request = transaction("readwrite").clear();
+        request.onsuccess = () => resolve();
+        request.onerror = () => reject(request.error);
+      });
+    }
+
+    function showToast(message) {
+      toast.textContent = message;
+      toast.classList.add("show");
+      clearTimeout(showToast.timer);
+      showToast.timer = setTimeout(() => toast.classList.remove("show"), 1800);
+    }
+
+    function setupAudio() {
+      if (!audioContext) {
+        audioContext = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioContext.state === "suspended") audioContext.resume();
+    }
+
+    function createGain(volume) {
+      const gain = audioContext.createGain();
+      gain.gain.value = volume;
+      gain.connect(audioContext.destination);
+      return gain;
+    }
+
+    function tone(frequency, duration, volume = 0.04, type = "square", delay = 0) {
+      if (!audioContext) return;
+      const startTime = audioContext.currentTime + delay;
+      const oscillator = audioContext.createOscillator();
+      const gain = createGain(volume);
+      oscillator.type = type;
+      oscillator.frequency.setValueAtTime(frequency, startTime);
+      gain.gain.setValueAtTime(volume, startTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+      oscillator.connect(gain);
+      oscillator.start(startTime);
+      oscillator.stop(startTime + duration);
+    }
+
+    // ストップ後の抽選中だけ鳴る「ジャカジャカジャカ」風の連続電子音。
+    function lotteryTickSound(speed = 1) {
+      if (!audioContext) return;
+      const pattern = [660, 880, 740, 990, 790, 1120, 920, 1240];
+      const base = pattern[lotterySoundStep % pattern.length];
+      const randomOffset = Math.random() * 28 - 14;
+      const duration = Math.max(0.025, 0.045 / speed);
+
+      tone(base + randomOffset, duration, 0.026, "square");
+      tone((base * 1.5) + randomOffset, duration * 0.72, 0.012, "triangle", 0.006);
+      lotterySoundStep++;
+    }
+
+    function startLotterySound() {
+      stopLotterySound();
+      lotterySoundStep = 0;
+      lotterySoundTimer = setInterval(() => lotteryTickSound(1.1), 62);
+    }
+
+    function stopLotterySound() {
+      if (lotterySoundTimer) {
+        clearInterval(lotterySoundTimer);
+        lotterySoundTimer = null;
+      }
+    }
+
+    function decisionSound() {
+      if (!audioContext) return;
+      tone(196, 0.34, 0.075, "sawtooth");
+      tone(392, 0.42, 0.065, "square", 0.012);
+      tone(784, 0.34, 0.052, "triangle", 0.018);
+      tone(1175, 0.22, 0.04, "triangle", 0.045);
+      tone(1568, 0.14, 0.028, "sine", 0.08);
+    }
+
+    function fileToDataURL(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(reader.error || new Error("ファイルを読み込めませんでした"));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function loadImage(src) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error("画像を表示用に読み込めませんでした"));
+        img.src = src;
+      });
+    }
+
+    async function createDisplayDataURL(file, maxSide = 1600, quality = 0.88) {
+      const originalDataURL = await fileToDataURL(file);
+
+      try {
+        const img = await loadImage(originalDataURL);
+        const scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+        const width = Math.max(1, Math.round(img.naturalWidth * scale));
+        const height = Math.max(1, Math.round(img.naturalHeight * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, width, height);
+        return canvas.toDataURL("image/jpeg", quality);
+      } catch (error) {
+        console.warn("画像の軽量化に失敗したため元データを保存します", error);
+        return originalDataURL;
+      }
+    }
+
+    function isSupportedImageFile(file) {
+      return file.type.startsWith("image/") || /\.(heic|heif|jpg|jpeg|png|gif|webp)$/i.test(file.name);
+    }
+
+    async function loadPhotos() {
+      const records = await getAllPhotos();
+      photos = records
+        .sort((a, b) => a.createdAt - b.createdAt)
+        .map(record => ({
+          id: record.id,
+          name: record.name || "写真",
+          src: record.src || record.dataUrl || "",
+          createdAt: record.createdAt || 0,
+          broken: false
+        }));
+
+      if (currentIndex >= photos.length) currentIndex = Math.max(0, photos.length - 1);
+      if (forcedIndex !== null && forcedIndex >= photos.length) forcedIndex = null;
+      render();
+    }
+
+    function setPhoto(index) {
+      if (!photos[index]) return;
+      currentIndex = index;
+      fullscreenPhoto.src = photos[index].src;
+    }
+
+    function render() {
+      const hasPhotos = photos.length > 0;
+      const busy = mode === "rolling" || mode === "lottery";
+
+      rollButton.disabled = !hasPhotos || busy;
+      shuffleButton.disabled = !hasPhotos || busy;
+      countText.textContent = hasPhotos
+        ? `${photos.length}枚の写真が入っています`
+        : "写真を選択してください";
+      statusText.textContent = hasPhotos
+        ? "写真ボタンを押してから、ロール開始を押してください。"
+        : "写真を追加してください。";
+
+      if (hasPhotos) {
+        setPhoto(currentIndex);
+      } else {
+        fullscreenPhoto.removeAttribute("src");
+      }
+
+      thumbs.innerHTML = "";
+
+      if (!hasPhotos) {
+        const empty = document.createElement("div");
+        empty.className = "empty-list";
+        empty.textContent = "写真を選択すると、ここに写真ボタンが表示されます。";
+        thumbs.appendChild(empty);
+        return;
+      }
+
+      photos.forEach((photo, index) => {
+        const button = document.createElement("button");
+        button.className = "thumb";
+        button.type = "button";
+        button.setAttribute("aria-label", `${index + 1}枚目の写真`);
+        button.disabled = busy;
+
+        button.addEventListener("pointerdown", (event) => startThumbPress(event, index, button));
+        button.addEventListener("pointerup", () => finishThumbPress(index));
+        button.addEventListener("pointercancel", cancelThumbPress);
+        button.addEventListener("pointerleave", cancelThumbPress);
+        button.addEventListener("contextmenu", (event) => event.preventDefault());
+
+        const img = document.createElement("img");
+        img.src = photo.src;
+        img.alt = "";
+        img.onerror = () => {
+          img.remove();
+          const fallback = document.createElement("span");
+          fallback.className = "thumb-fallback";
+          fallback.textContent = "表示不可";
+          button.appendChild(fallback);
+        };
+
+        button.appendChild(img);
+        thumbs.appendChild(button);
+      });
+    }
+
+    function startThumbPress(event, index, button) {
+      if (mode === "rolling" || mode === "lottery") return;
+      hideDeletePopover();
+      longPressTriggered = false;
+      clearTimeout(longPressTimer);
+
+      longPressTimer = setTimeout(() => {
+        longPressTriggered = true;
+        deleteTargetIndex = index;
+        showDeletePopover(button);
+      }, LONG_PRESS_MS);
+    }
+
+    function finishThumbPress(index) {
+      clearTimeout(longPressTimer);
+      longPressTimer = null;
+
+      if (longPressTriggered) {
+        longPressTriggered = false;
+        return;
+      }
+
+      // 隠し機能：表示・通知・枠線・選択状態を一切出さず、最後に出る写真だけ固定する。
+      forcedIndex = index;
+      currentIndex = index;
+      if (photos[index]) fullscreenPhoto.src = photos[index].src;
+    }
+
+    function cancelThumbPress() {
+      clearTimeout(longPressTimer);
+      longPressTimer = null;
+    }
+
+    function showDeletePopover(anchor) {
+      const rect = anchor.getBoundingClientRect();
+      deletePopover.classList.add("show");
+      const popRect = deletePopover.getBoundingClientRect();
+      const margin = 10;
+      let left = rect.left + rect.width / 2 - popRect.width / 2;
+      let top = rect.bottom + 8;
+
+      left = Math.max(margin, Math.min(left, window.innerWidth - popRect.width - margin));
+      if (top + popRect.height > window.innerHeight - margin) {
+        top = rect.top - popRect.height - 8;
+      }
+      top = Math.max(margin, Math.min(top, window.innerHeight - popRect.height - margin));
+
+      deletePopover.style.left = `${left}px`;
+      deletePopover.style.top = `${top}px`;
+    }
+
+    function hideDeletePopover() {
+      deletePopover.classList.remove("show");
+      deleteTargetIndex = null;
+    }
+
+    async function deleteSelectedPhoto() {
+      if (deleteTargetIndex === null || !photos[deleteTargetIndex]) return;
+      const deletedIndex = deleteTargetIndex;
+      const deletedPhoto = photos[deletedIndex];
+      hideDeletePopover();
+
+      await deletePhotoById(deletedPhoto.id);
+
+      if (forcedIndex === deletedIndex) forcedIndex = null;
+      else if (forcedIndex !== null && forcedIndex > deletedIndex) forcedIndex--;
+
+      if (currentIndex === deletedIndex) currentIndex = Math.max(0, deletedIndex - 1);
+      else if (currentIndex > deletedIndex) currentIndex--;
+
+      await loadPhotos();
+      showToast("写真を削除しました");
+    }
+
+    function nextRandomPhoto() {
+      if (photos.length === 0) return;
+      if (photos.length === 1) {
+        setPhoto(0);
+        return;
+      }
+      let next = Math.floor(Math.random() * photos.length);
+      if (next === currentIndex) next = (next + 1) % photos.length;
+      setPhoto(next);
+    }
+
+    function setControlsForMode() {
+      const busy = mode === "rolling" || mode === "lottery";
+      rollButton.disabled = photos.length === 0 || busy;
+      shuffleButton.disabled = photos.length === 0 || busy;
+      thumbs.querySelectorAll("button").forEach(button => button.disabled = busy);
+    }
+
+    function startRolling() {
+      if (photos.length === 0 || mode === "rolling" || mode === "lottery") return;
+      mode = "rolling";
+      stopLotterySound();
+      clearTimers();
+      hideDeletePopover();
+
+      fullscreenView.classList.add("show");
+      fullscreenStage.classList.remove("lottery", "deciding");
+      fullscreenStage.classList.add("rolling");
+      fullscreenStopButton.hidden = false;
+      fullscreenStopButton.disabled = false;
+      againButton.hidden = true;
+
+      rollTimer = setInterval(nextRandomPhoto, ROLL_INTERVAL_MS);
+      setControlsForMode();
+    }
+
+    function easeInCubic(x) {
+      return Math.pow(x, 3);
+    }
+
+    function scheduleLotteryStep(stepIndex, totalSteps, targetIndex) {
+      const progress = stepIndex / totalSteps;
+      const easedProgress = easeInCubic(progress);
+      const time = Math.round(easedProgress * LOTTERY_DURATION_MS);
+
+      const timeoutId = setTimeout(() => {
+        if (mode !== "lottery") return;
+
+        if (stepIndex >= totalSteps) {
+          finishLottery(targetIndex);
+          return;
+        }
+
+        nextRandomPhoto();
+        lotteryTickSound(Math.max(0.45, 1.2 - progress * 0.65));
+      }, time);
+
+      lotteryTimeouts.push(timeoutId);
+    }
+
+    function startLottery() {
+      if (mode !== "rolling") return;
+      setupAudio();
+      mode = "lottery";
+      fullscreenStopButton.disabled = true;
+      fullscreenStopButton.hidden = true;
+      fullscreenStage.classList.remove("rolling", "deciding");
+      fullscreenStage.classList.add("lottery");
+
+      if (rollTimer) {
+        clearInterval(rollTimer);
+        rollTimer = null;
+      }
+
+      clearLotteryTimeouts();
+      startLotterySound();
+
+      const targetIndex = forcedIndex !== null ? forcedIndex : Math.floor(Math.random() * photos.length);
+      const totalSteps = 18;
+
+      for (let i = 0; i <= totalSteps; i++) {
+        scheduleLotteryStep(i, totalSteps, targetIndex);
+      }
+    }
+
+    function finishLottery(targetIndex) {
+      clearLotteryTimeouts();
+      stopLotterySound();
+      setPhoto(targetIndex);
+      mode = "result";
+
+      fullscreenStage.classList.remove("lottery", "rolling");
+      fullscreenStage.classList.add("deciding");
+      decisionSound();
+
+      againButton.hidden = false;
+      fullscreenStopButton.hidden = true;
+      setControlsForMode();
+      setTimeout(() => {
+        fullscreenStage.classList.remove("deciding");
+      }, 780);
+    }
+
+    function clearLotteryTimeouts() {
+      lotteryTimeouts.forEach(timeoutId => clearTimeout(timeoutId));
+      lotteryTimeouts = [];
+    }
+
+    function clearTimers() {
+      if (rollTimer) {
+        clearInterval(rollTimer);
+        rollTimer = null;
+      }
+      clearLotteryTimeouts();
+      cancelThumbPress();
+    }
+
+    function resetToMenu() {
+      clearTimers();
+      stopLotterySound();
+      mode = "idle";
+      fullscreenView.classList.remove("show");
+      fullscreenStage.classList.remove("rolling", "lottery", "deciding");
+      fullscreenStopButton.hidden = false;
+      fullscreenStopButton.disabled = false;
+      againButton.hidden = true;
+      setControlsForMode();
+      render();
+    }
+
+    rollButton.addEventListener("click", startRolling);
+    fullscreenStopButton.addEventListener("click", startLottery);
+    againButton.addEventListener("click", resetToMenu);
+    deletePhotoButton.addEventListener("click", deleteSelectedPhoto);
+
+    document.addEventListener("pointerdown", (event) => {
+      if (!deletePopover.classList.contains("show")) return;
+      if (deletePopover.contains(event.target)) return;
+      if (event.target.closest && event.target.closest(".thumb")) return;
+      hideDeletePopover();
+    });
+
+    photoInput.addEventListener("change", async (event) => {
+      const files = Array.from(event.target.files || []).filter(isSupportedImageFile);
+      if (files.length === 0) {
+        showToast("画像として読み込めるファイルがありませんでした");
+        return;
+      }
+
+      rollButton.disabled = true;
+      hideDeletePopover();
+      showToast("写真を読み込んでいます…");
+
+      let saved = 0;
+      for (const file of files) {
+        try {
+          const src = await createDisplayDataURL(file);
+          await addPhoto({
+            name: file.name || `写真${Date.now()}`,
+            src,
+            createdAt: Date.now() + saved
+          });
+          saved++;
+        } catch (error) {
+          console.warn(error);
+        }
+      }
+
+      photoInput.value = "";
+      await loadPhotos();
+      if (saved > 0) {
+        showToast(`${saved}枚の写真を追加しました`);
+      } else {
+        showToast("写真を追加できませんでした");
+      }
+    });
+
+    shuffleButton.addEventListener("click", () => {
+      if (photos.length <= 1) return;
+      hideDeletePopover();
+      const forcedPhoto = forcedIndex !== null ? photos[forcedIndex] : null;
+      for (let i = photos.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [photos[i], photos[j]] = [photos[j], photos[i]];
+      }
+      currentIndex = 0;
+      forcedIndex = forcedPhoto ? photos.indexOf(forcedPhoto) : null;
+      render();
+      showToast("表示順を並び替えました");
+    });
+
+    window.addEventListener("beforeunload", () => {
+      clearTimers();
+      stopLotterySound();
+    });
+
+    (async () => {
+      try {
+        db = await openDB();
+        if (RESET_PHOTOS_ON_LAUNCH) {
+          await clearPhotos();
+          photos = [];
+          currentIndex = 0;
+          forcedIndex = null;
+        }
+        await loadPhotos();
+      } catch (error) {
+        console.error(error);
+        showToast("保存機能を開始できませんでした");
+      }
+    })();
+  </script>
+</body>
+</html>
